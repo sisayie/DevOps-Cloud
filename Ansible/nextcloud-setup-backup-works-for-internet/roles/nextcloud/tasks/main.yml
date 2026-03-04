@@ -1,0 +1,41 @@
+---
+- name: Create Traefik shared network
+  community.docker.docker_network:
+    name: web
+    state: present
+
+- name: Create Nextcloud Docker Compose directory
+  file:
+    path: /opt/nextcloud
+    state: directory
+
+- name: Deploy Nextcloud Docker Compose file
+  template:
+    src: docker-compose.yml.j2
+    dest: /opt/nextcloud/docker-compose.yml
+
+# docker-compose (v1)
+# - name: Start Nextcloud container using Docker Compose
+#   command: docker-compose -f /opt/nextcloud/docker-compose.yml up -d
+
+# docker compose (v2)
+# - name: Start Nextcloud container using Docker Compose
+#   command: docker compose -f /opt/nextcloud/docker-compose.yml up -d
+
+# Error -- does not support module detatched
+# - name: Start Nextcloud stack
+#   community.docker.docker_compose_v2:
+#     project_src: /opt/nextcloud
+#     state: present
+#     detached: yes
+
+- name: Pull Nextcloud Docker images first
+  community.docker.docker_compose_v2:
+    project_src: /opt/nextcloud
+    state: present
+    pull: missing
+
+- name: Start Nextcloud stack
+  community.docker.docker_compose_v2:
+    project_src: /opt/nextcloud
+    state: present

@@ -1,0 +1,34 @@
+---
+- name: Create Traefik configuration directory
+  file:
+    path: /etc/traefik
+    state: directory
+
+- name: Create Traefik static configuration file
+  template:
+    src: traefik.yml.j2
+    dest: /etc/traefik/traefik.yml
+
+- name: Create Traefik dynamic configuration file for Let's Encrypt
+  template:
+    src: traefik_dynamic.yml.j2
+    dest: /etc/traefik/traefik_dynamic.yml
+
+- name: Pull Traefik Docker image
+  docker_image:
+    name: traefik
+    source: pull
+
+- name: Start Traefik container
+  docker_container:
+    name: traefik
+    image: traefik
+    state: started
+    restart_policy: always
+    published_ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "/etc/traefik/traefik.yml:/etc/traefik/traefik.yml"
+      - "/etc/traefik/traefik_dynamic.yml:/etc/traefik/traefik_dynamic.yml"

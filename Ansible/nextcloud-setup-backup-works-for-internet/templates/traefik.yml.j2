@@ -1,0 +1,22 @@
+# Static Traefik Configuration
+
+api:
+  insecure: true
+  dashboard: true
+
+entryPoints:
+  http:
+    address: ":80"
+  https:
+    address: ":443"
+
+providers:
+  docker: {}
+
+certificatesResolvers:
+  le:
+    acme:
+      email: "username@mail.com"
+      storage: "acme.json"
+      httpChallenge:
+        entryPoint: http

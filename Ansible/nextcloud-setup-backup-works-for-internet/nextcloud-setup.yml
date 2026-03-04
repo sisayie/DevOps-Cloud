@@ -1,0 +1,15 @@
+# playbook to apply the roles to set up everything
+- hosts: all
+  become: yes
+  tasks:
+    - name: Install Docker and Docker Compose
+      include_role:
+        name: docker
+
+    - name: Install Traefik
+      include_role:
+        name: traefik
+
+    - name: Deploy and start Nextcloud
+      include_role:
+        name: nextcloud
