@@ -1,0 +1,95 @@
+- name: Create cert directory
+  file:
+    path: /opt/traefik/certs
+    state: directory
+    mode: '0755'
+
+# - name: Generate self-signed certificate
+#   #community.crypto.openssl_certificate:
+#   community.crypto.x509_certificate:
+#     path: /opt/traefik/certs/traefik.crt
+#     privatekey_path: /opt/traefik/certs/traefik.key
+#     provider: selfsigned
+#     #common_name: "nextcloud.local"
+
+# # Ensure Docker network exists -- network name is defined in traefik/defaults/main.yml
+# - name: Ensure Traefik network exists
+#   docker_network:
+#     name: "{{ traefik_network }}"
+#     state: present
+
+# ---------- Check if certificate exists ----------
+- name: Check if Traefik certificate exists
+  stat:
+    path: "{{ traefik_cert_file }}"
+  register: traefik_cert_stat
+
+# ---------- Generate self-signed certificate ----------
+- name: Generate self-signed certificate (if missing)
+  command: >
+    openssl req -x509 -nodes -days 365
+    -newkey rsa:2048
+    -keyout {{ traefik_key_file }}
+    -out {{ traefik_cert_file }}
+    -subj "/CN=localhost"
+  when: not traefik_cert_stat.stat.exists
+
+# ---------- Fix permissions ----------
+- name: Set permissions on certificate
+  file:
+    path: "{{ traefik_cert_file }}"
+    mode: '0644'
+
+- name: Set permissions on private key
+  file:
+    path: "{{ traefik_key_file }}"
+    mode: '0600'
+
+- name: Create traefik network
+  docker_network:
+    name: "{{ traefik_network }}"
+    state: present
+
+- name: Copy Traefik static config
+  template:
+    src: traefik.yml.j2
+    dest: /opt/traefik/traefik.yml
+
+- name: Copy Traefik dynamic config
+  template:
+    src: dynamic.yml.j2
+    dest: /opt/traefik/dynamic.yml
+
+- name: Run Traefik container
+  docker_container:
+    name: traefik
+    image: "{{ traefik_image }}"
+    state: started
+    restart_policy: always
+    command:
+      - "--configFile=/etc/traefik/traefik.yml"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8080:8080"  # dashboard
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /opt/traefik/traefik.yml:/etc/traefik/traefik.yml
+      - /opt/traefik/dynamic.yml:/etc/traefik/dynamic.yml
+      - /opt/traefik/certs:/certs
+    networks:
+      - name: "{{ traefik_network }}"
+
+# # Test container to see if traefik is routing correctly
+# - name: Run whoami test container
+#   community.docker.docker_container:
+#     name: whoami
+#     image: traefik/whoami
+#     state: started
+#     labels:
+#       traefik.enable: "true"
+#       traefik.http.routers.whoami.rule: "Host(`whoami.local`)"
+#       traefik.http.routers.whoami.entrypoints: "websecure"
+#       traefik.http.routers.whoami.tls: "true"
+#     networks:
+#       - name: "{{ traefik_network }}"

@@ -1,0 +1,6 @@
+traefik_image: "traefik:v3.6"
+traefik_network: "traefik"
+
+# Paths to your self-signed certificate and key
+traefik_cert_file: "/opt/traefik/certs/traefik.crt"
+traefik_key_file: "/opt/traefik/certs/traefik.key"

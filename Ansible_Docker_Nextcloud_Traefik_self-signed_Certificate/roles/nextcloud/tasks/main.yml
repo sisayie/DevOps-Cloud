@@ -1,0 +1,109 @@
+# Directory structure
+- name: Create Nextcloud directory
+  file:
+    path: "{{ nextcloud_dir }}"
+    state: directory
+    owner: 33
+    group: 33
+    mode: '0755'
+
+- name: Create Nextcloud subdirectories
+  file:
+    path: "{{ nextcloud_dir }}/{{ item }}"
+    state: directory
+    owner: 33
+    group: 33
+    mode: '0755'
+  loop:
+    - ""
+    - html
+    - custom_apps
+    - config
+    - data
+    - nextclouddb
+    - redis
+    - certs
+
+# .env ------ 
+- name: Deploy .env file
+  template:
+    src: templates/.env.j2
+    dest: "{{ nextcloud_dir }}/.env"
+    mode: '0600'
+
+# docker-compose
+- name: Deploy docker-compose file
+  template:
+    src: templates/docker-compose.yml.j2
+    dest: "{{ nextcloud_dir }}/docker-compose.yml"
+
+# start docker-compose
+- name: Start Nextcloud stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ nextcloud_dir }}"
+    state: present
+
+# add trusted domains
+- name: Add trusted domain to Nextcloud (domain name)
+  command: >
+    docker exec -u www-data nextcloud
+    php occ config:system:set trusted_domains 0
+    --value="{{ nextcloud_domain }}"
+
+- name: Add trusted domain to Nextcloud (server ip)
+  command: >
+    docker exec -u www-data nextcloud
+    php occ config:system:set trusted_domains 1
+    --value="{{ nextcloud_server_ip }}"
+
+# Failed!
+# - name: Set password non-interactively
+#   shell: >
+#     docker exec -u www-data nextcloud
+#     php occ user:resetpassword --password-from-env ncadmin
+#   environment:
+#     OC_PASS: "NewStrongPassword123"
+
+# Failed
+# - name: Reset Nextcloud password via env
+#   command: >
+#     docker exec -e OC_PASS=NewStrongPassword123
+#     -u www-data nextcloud
+#     php occ user:resetpassword --password-from-env ncadmin
+
+# ============ not sure if it worked =====
+# - name: Reset password using docker_container_exec
+#   community.docker.docker_container_exec:
+#     container: nextcloud
+#     user: www-data
+#     command: >
+#       php occ user:resetpassword --password-from-env ncadmin
+#     env:
+#       OC_PASS: ncadmin123!
+
+# # Reset nextcloud password
+# - name: Reset Nextcloud password
+#   shell: |
+#     docker exec \
+#       -e OC_PASS="ncadmin123!" \
+#       -u www-data \
+#       nextcloud \
+#       php occ user:resetpassword --password-from-env ncadmin
+
+# - name: Add trusted domain to Nextcloud
+#   become: yes
+#   become_user: www-data
+#   command: >
+#     php {{ nextcloud_dir }}/html/occ config:system:set trusted_domains 1
+#     --value="{{ nextcloud_domain }}"
+#   args:
+#     chdir: "{{ nextcloud_dir }}/html"
+
+# - name: Add server IP as trusted domain
+#   become: yes
+#   become_user: www-data
+#   command: >
+#     php {{ nextcloud_dir }}/html/occ config:system:set trusted_domains 2
+#     --value="{{ server_ip }}"
+#   args:
+#     chdir: "{{nextcloud_dir}}/html"

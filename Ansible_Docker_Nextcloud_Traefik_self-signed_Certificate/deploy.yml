@@ -1,0 +1,80 @@
+- hosts: app_servers
+  become: yes
+  gather_facts: yes
+
+  vars:
+    ansible_user: "user"
+    nextcloud_dir: /home/{{ ansible_user }}/nextcloud_test
+    nextcloud_domain: "nextcloud.local"
+    nextcloud_server_ip: 192.168.2.57
+  #tasks:
+  # - name: Create traefik network
+  #   docker_network:
+  #     name: traefik
+  #     state: present
+
+  # - name: Copy Traefik static config
+  #   template:
+  #     src: traefik.yml.j2
+  #     dest: /opt/traefik/traefik.yml
+
+  # - name: Copy Traefik dynamic config
+  #   template:
+  #     src: dynamic.yml.j2
+  #     dest: /opt/traefik/dynamic.yml
+
+  # - name: Run Traefik container
+  #   docker_container:
+  #     name: traefik
+  #     image: traefik:v3.0
+  #     state: started
+  #     restart_policy: always
+  #     command:
+  #       - "--configFile=/etc/traefik/traefik.yml"
+  #     ports:
+  #       - "80:80"
+  #       - "443:443"
+  #       - "8080:8080"  # dashboard
+  #     volumes:
+  #       - /var/run/docker.sock:/var/run/docker.sock:ro
+  #       - /opt/traefik/traefik.yml:/etc/traefik/traefik.yml
+  #       - /opt/traefik/dynamic.yml:/etc/traefik/dynamic.yml
+  #       - /opt/traefik/certs:/certs
+  #     networks:
+  #       - traefik
+
+  tasks:
+  # # .env ------ --> already in nextcloud role
+  # - name: Deploy .env file
+  #   template:
+  #     src: .env.yml.j2
+  #     dest: "{{ nextcloud_dir }}/.env"
+  #     owner: "{{ ansible_user }}"
+  #     group: "{{ ansible_user }}"
+  #     mode: '0600'
+
+  # Uncomment when you want to install docker
+  - name: Install docker and docker compose
+    include_role:
+      name: docker
+    vars:
+      docker_state: present # change to absent if you want to uninstall
+
+  # # Install docker compose plugin
+  # - name: Install docker compose plugin
+  #   include_role:
+  #     name: docker
+  #   vars:
+  #     docker_state: present
+
+  - name: Install traefik
+    include_role:
+      name: traefik
+    vars:
+      traefik_state: present
+
+  - name: Install nextcloud
+    include_role:
+      name: nextcloud
+    vars:
+      nextcloud_state: present
